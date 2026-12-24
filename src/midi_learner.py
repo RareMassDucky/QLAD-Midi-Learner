@@ -154,12 +154,14 @@ class RobloxConnectWindow:
 
         tk.Label(self.window, text="Roblox Engine Controller", font=("Arial", 11, "bold"), bg=self.bg, fg=self.fg).pack(pady=10)
 
+        # Pin state checkbox
         self.top_chk = tk.Checkbutton(
             self.window, text="Keep Window Always on Top", variable=self.gui.roblox_always_on_top,
             command=self.update_pin, bg=self.bg, fg=self.fg, activebackground=self.bg, activeforeground=self.fg, selectcolor=self.select_bg
         )
         self.top_chk.pack(pady=5)
 
+        # Main Activation Buttons
         self.status_lbl = tk.Label(self.window, text="Status: Disconnected", font=("Arial", 10, "italic"), bg=self.bg, fg="orange")
         self.status_lbl.pack(pady=8)
 
@@ -283,13 +285,11 @@ class MidiVisualizer:
             return
 
         targets = getattr(self.gui, "active_targets", set())
-        predicts = getattr(self.gui, "predict_targets", set())
         pressed = getattr(self.gui, "active_pressed", set())
 
         target_color = COLOR_PRESETS.get(self.gui.target_color_var.get(), "#ff4757")
         pressed_color = COLOR_PRESETS.get(self.gui.pressed_color_var.get(), "#9b59b6")
         trail_color = COLOR_PRESETS.get(self.gui.trail_color_var.get(), "#e0b0ff")
-        predict_color = COLOR_PRESETS.get(self.gui.predict_color_var.get(), "#2ecc71")
 
         for note in list(self.active_growing_trails.keys()):
             if note not in pressed:
@@ -331,8 +331,6 @@ class MidiVisualizer:
                 color = target_color
             elif note in pressed:
                 color = pressed_color
-            elif note in predicts and self.gui.enable_predict.get():
-                color = predict_color
             else:
                 color = "#ffffff" if data["type"] == "white" else "#1e1e24"
 
@@ -349,7 +347,7 @@ class MidiLearnerGUI:
     def __init__(self, root):
         self.root = root
         self.root.title("MIDI Key Light Learner")
-        self.root.geometry("640x800")
+        self.root.geometry("640x740")
 
         if hasattr(sys, '_MEIPASS'):
             base_path = sys._MEIPASS
@@ -374,7 +372,6 @@ class MidiLearnerGUI:
         self.current_out_name = None
        
         self.active_targets = set()
-        self.predict_targets = set()
         self.active_pressed = set()
         self.step_new_presses = set()
         self.visualizer_window = None
@@ -385,7 +382,6 @@ class MidiLearnerGUI:
         self.target_color_var = tk.StringVar(value="Red")
         self.pressed_color_var = tk.StringVar(value="Purple")
         self.trail_color_var = tk.StringVar(value="Lavender")
-        self.predict_color_var = tk.StringVar(value="Green")
 
         self.theme_mode = "system"
         self.options_expanded = False
@@ -398,16 +394,10 @@ class MidiLearnerGUI:
         self.enable_weight = tk.BooleanVar(value=True)
         self.enable_pedal = tk.BooleanVar(value=True)
         self.enable_hw_lights = tk.BooleanVar(value=True)
-        self.enable_predict = tk.BooleanVar(value=True)
 
         self.volume_level = tk.IntVar(value=100) 
         self.weight_level = tk.IntVar(value=100) 
         self.delay_level = tk.IntVar(value=0) 
-
-        # Hardware Lights Configuration Variables
-        self.hw_active_vel = tk.IntVar(value=1)   # Default 1 = Red on Casio/ONE Smart
-        self.hw_predict_vel = tk.IntVar(value=2)  # Default 2 = Green on Casio/ONE Smart
-        self.hw_channel = tk.IntVar(value=0)      # Default Channel 0 (MIDI Ch 1)
 
         self.top_bar = tk.Frame(root, bg="#2c3e50", height=40)
         self.top_bar.pack(fill="x", side="top")
@@ -417,7 +407,7 @@ class MidiLearnerGUI:
                                             font=("Arial", 10, "bold"), bd=0, padx=12, command=self.toggle_options)
         self.options_toggle_btn.pack(side="left", fill="y")
 
-        self.options_drawer = tk.Frame(root, bg="#ecf0f1", height=480)
+        self.options_drawer = tk.Frame(root, bg="#ecf0f1", height=400)
 
         self.pins_frame = tk.Frame(self.options_drawer, bg="#ecf0f1")
         self.pins_frame.pack(fill="x", padx=15, pady=4)
@@ -436,31 +426,21 @@ class MidiLearnerGUI:
         self.toggles_frame = tk.Frame(self.options_drawer, bg="#ecf0f1")
         self.toggles_frame.pack(fill="x", padx=15, pady=4)
 
-        self.toggles_row1 = tk.Frame(self.toggles_frame, bg="#ecf0f1")
-        self.toggles_row1.pack(fill="x", pady=2)
-
-        self.toggles_row2 = tk.Frame(self.toggles_frame, bg="#ecf0f1")
-        self.toggles_row2.pack(fill="x", pady=2)
-
-        self.audio_check = tk.Checkbutton(self.toggles_row1, text="🔊 Audio Engine", variable=self.enable_audio,
+        self.audio_check = tk.Checkbutton(self.toggles_frame, text="🔊 Audio Engine", variable=self.enable_audio,
                                           command=self.toggle_audio_port, bg="#ecf0f1", activebackground="#ecf0f1")
         self.audio_check.pack(side="left", padx=5)
 
-        self.weight_check = tk.Checkbutton(self.toggles_row1, text="⚖️ Weight Scaling", variable=self.enable_weight,
+        self.weight_check = tk.Checkbutton(self.toggles_frame, text="⚖️ Weight Scaling", variable=self.enable_weight,
                                            bg="#ecf0f1", activebackground="#ecf0f1")
         self.weight_check.pack(side="left", padx=10)
 
-        self.pedal_check = tk.Checkbutton(self.toggles_row1, text="🎛️ Pedal Support", variable=self.enable_pedal,
+        self.pedal_check = tk.Checkbutton(self.toggles_frame, text="🎛️ Pedal Support", variable=self.enable_pedal,
                                           bg="#ecf0f1", activebackground="#ecf0f1")
         self.pedal_check.pack(side="left", padx=10)
 
-        self.hw_lights_check = tk.Checkbutton(self.toggles_row2, text="💡 HW Lights Support", variable=self.enable_hw_lights,
+        self.hw_lights_check = tk.Checkbutton(self.toggles_frame, text="💡 HW Lights Support", variable=self.enable_hw_lights,
                                               bg="#ecf0f1", activebackground="#ecf0f1")
-        self.hw_lights_check.pack(side="left", padx=5)
-
-        self.predict_check = tk.Checkbutton(self.toggles_row2, text="🔮 Predict Next Notes", variable=self.enable_predict,
-                                              bg="#ecf0f1", activebackground="#ecf0f1")
-        self.predict_check.pack(side="left", padx=10)
+        self.hw_lights_check.pack(side="left", padx=10)
 
         self.sliders_row = tk.Frame(self.options_drawer, bg="#ecf0f1")
         self.sliders_row.pack(fill="x", padx=15, pady=6)
@@ -485,19 +465,6 @@ class MidiLearnerGUI:
 
         self.save_btn = tk.Button(self.sliders_row, text="💾 Save", command=self.save_settings, bg="#2ecc71", fg="white", font=("Arial", 9, "bold"))
         self.save_btn.pack(side="right", padx=5)
-
-        # Hardware Light Calibration Row
-        self.hw_config_frame = tk.LabelFrame(self.options_drawer, text="🎹 Hardware Light Signals", bg="#ecf0f1", font=("Arial", 9, "bold"))
-        self.hw_config_frame.pack(fill="x", padx=15, pady=4)
-
-        tk.Label(self.hw_config_frame, text="Active Vel:", bg="#ecf0f1").grid(row=0, column=0, padx=4, pady=2)
-        tk.Spinbox(self.hw_config_frame, from_=1, to=127, textvariable=self.hw_active_vel, width=5).grid(row=0, column=1, padx=4, pady=2)
-
-        tk.Label(self.hw_config_frame, text="Predict Vel:", bg="#ecf0f1").grid(row=0, column=2, padx=4, pady=2)
-        tk.Spinbox(self.hw_config_frame, from_=1, to=127, textvariable=self.hw_predict_vel, width=5).grid(row=0, column=3, padx=4, pady=2)
-
-        tk.Label(self.hw_config_frame, text="Channel:", bg="#ecf0f1").grid(row=0, column=4, padx=4, pady=2)
-        tk.Spinbox(self.hw_config_frame, from_=0, to=15, textvariable=self.hw_channel, width=5).grid(row=0, column=5, padx=4, pady=2)
 
         self.in_label = tk.Label(self.options_drawer, text="Input Port Name:", bg="#ecf0f1")
         self.in_label.pack()
@@ -528,10 +495,6 @@ class MidiLearnerGUI:
         self.trail_combo = ttk.Combobox(self.colors_frame, textvariable=self.trail_color_var, values=color_options, state="readonly", width=15)
         self.trail_combo.grid(row=0, column=3, padx=5, pady=2)
 
-        tk.Label(self.colors_frame, text="Predict Keys:", bg="#ecf0f1", width=12, anchor="w").grid(row=1, column=2, padx=15, pady=2)
-        self.predict_combo = ttk.Combobox(self.colors_frame, textvariable=self.predict_color_var, values=color_options, state="readonly", width=15)
-        self.predict_combo.grid(row=1, column=3, padx=5, pady=2)
-
         self.main_canvas = tk.Frame(root)
         self.main_canvas.pack(fill="both", expand=True)
 
@@ -547,6 +510,7 @@ class MidiLearnerGUI:
         self.progress_label = tk.Label(self.main_canvas, text="Step: 0 / 0", font=("Arial", 10))
         self.progress_label.pack()
 
+        # Structural UI Window Toggles
         self.viz_btn = tk.Button(self.main_canvas, text="🎹 Open Visualizer", font=("Arial", 10, "bold"), bg="#9b59b6", fg="white", activebackground="#8e44ad", activeforeground="white", command=self.open_visualizer)
         self.viz_btn.pack(pady=8)
 
@@ -581,6 +545,7 @@ class MidiLearnerGUI:
         self.audio_thread.start()
 
     def send_roblox_midi_keystroke(self, is_note_on, note_num, velocity):
+        """Converts incoming physical piano key shifts into decoded numpad macro sequences."""
         if not self.roblox_connected.get():
             return
         try:
@@ -600,11 +565,12 @@ class MidiLearnerGUI:
             print(f"Error casting keystroke injection: {e}")
 
     def send_roblox_cc_keystroke(self, control, value):
+        """Converts MIDI Control Changes (like Sustain Pedal) into Roblox macro sequences."""
         if not self.roblox_connected.get() or not self.enable_pedal.get():
             return
         try:
             mapped_control = None
-            if control == 64:
+            if control == 64:  # Sustain Pedal
                 mapped_control = 143
             
             if mapped_control is not None:
@@ -729,8 +695,6 @@ class MidiLearnerGUI:
         self.options_drawer.config(bg=bg_drawer)
         self.pins_frame.config(bg=bg_drawer)
         self.toggles_frame.config(bg=bg_drawer)
-        self.toggles_row1.config(bg=bg_drawer)
-        self.toggles_row2.config(bg=bg_drawer)
         self.sliders_row.config(bg=bg_drawer)
         self.btn_frame.config(bg=bg_main) 
         
@@ -740,7 +704,6 @@ class MidiLearnerGUI:
         self.weight_label.config(bg=bg_drawer, fg=fg_main)
         self.delay_label.config(bg=bg_drawer, fg=fg_main)
         self.colors_frame.config(bg=bg_drawer, fg=fg_main)
-        self.hw_config_frame.config(bg=bg_drawer, fg=fg_main)
 
         self.top_check.config(bg=bg_drawer, fg=fg_main, activebackground=bg_drawer, activeforeground=fg_main, selectcolor=chk_select)
         self.viz_top_check.config(bg=bg_drawer, fg=fg_main, activebackground=bg_drawer, activeforeground=fg_main, selectcolor=chk_select)
@@ -749,7 +712,6 @@ class MidiLearnerGUI:
         self.weight_check.config(bg=bg_drawer, fg=fg_main, activebackground=bg_drawer, activeforeground=fg_main, selectcolor=chk_select)
         self.pedal_check.config(bg=bg_drawer, fg=fg_main, activebackground=bg_drawer, activeforeground=fg_main, selectcolor=chk_select)
         self.hw_lights_check.config(bg=bg_drawer, fg=fg_main, activebackground=bg_drawer, activeforeground=fg_main, selectcolor=chk_select)
-        self.predict_check.config(bg=bg_drawer, fg=fg_main, activebackground=bg_drawer, activeforeground=fg_main, selectcolor=chk_select)
 
         self.vol_slider.config(bg=bg_drawer, troughcolor=chk_select, fg=fg_main)
         self.weight_slider.config(bg=bg_drawer, troughcolor=chk_select, fg=fg_main)
@@ -758,10 +720,6 @@ class MidiLearnerGUI:
         self.file_label.config(bg=bg_main, fg=fg_sub)
         self.status_label.config(bg=bg_main, fg=fg_main)
         self.progress_label.config(bg=bg_main, fg=fg_main)
-
-        for child in list(self.colors_frame.winfo_children()) + list(self.hw_config_frame.winfo_children()):
-            if isinstance(child, tk.Label):
-                child.config(bg=bg_drawer, fg=fg_main)
 
         set_window_title_bar_theme(self.root, effective_theme)
 
@@ -776,19 +734,14 @@ class MidiLearnerGUI:
             'enable_weight': str(self.enable_weight.get()),
             'enable_pedal': str(self.enable_pedal.get()),
             'enable_hw_lights': str(self.enable_hw_lights.get()),
-            'enable_predict': str(self.enable_predict.get()),
             'volume_level': str(self.volume_level.get()),
             'weight_level': str(self.weight_level.get()),
             'delay_level': str(self.delay_level.get()),
-            'hw_active_vel': str(self.hw_active_vel.get()),
-            'hw_predict_vel': str(self.hw_predict_vel.get()),
-            'hw_channel': str(self.hw_channel.get()),
             'input_port': self.in_combo.get(),
             'output_port': self.out_combo.get(),
             'target_color': self.target_color_var.get(),
             'pressed_color': self.pressed_color_var.get(),
-            'trail_color': self.trail_color_var.get(),
-            'predict_color': self.predict_color_var.get()
+            'trail_color': self.trail_color_var.get()
         }
         try:
             with open(CONFIG_FILE, 'w') as configfile:
@@ -818,15 +771,10 @@ class MidiLearnerGUI:
                 self.enable_weight.set(config['Settings'].getboolean('enable_weight', fallback=True))
                 self.enable_pedal.set(config['Settings'].getboolean('enable_pedal', fallback=True))
                 self.enable_hw_lights.set(config['Settings'].getboolean('enable_hw_lights', fallback=True))
-                self.enable_predict.set(config['Settings'].getboolean('enable_predict', fallback=True))
 
                 self.volume_level.set(config['Settings'].getint('volume_level', fallback=100))
                 self.weight_level.set(config['Settings'].getint('weight_level', fallback=100))
                 self.delay_level.set(config['Settings'].getint('delay_level', fallback=0))
-
-                self.hw_active_vel.set(config['Settings'].getint('hw_active_vel', fallback=1))
-                self.hw_predict_vel.set(config['Settings'].getint('hw_predict_vel', fallback=2))
-                self.hw_channel.set(config['Settings'].getint('hw_channel', fallback=0))
                
                 saved_in = config['Settings'].get('input_port', fallback="")
                 saved_out = config['Settings'].get('output_port', fallback="")
@@ -839,7 +787,6 @@ class MidiLearnerGUI:
                 self.target_color_var.set(config['Settings'].get('target_color', fallback="Red"))
                 self.pressed_color_var.set(config['Settings'].get('pressed_color', fallback="Purple"))
                 self.trail_color_var.set(config['Settings'].get('trail_color', fallback="Lavender"))
-                self.predict_color_var.set(config['Settings'].get('predict_color', fallback="Green"))
         except Exception:
             pass 
 
@@ -946,6 +893,7 @@ class MidiLearnerGUI:
                                     self.audio_queue.put((fire_at, midi_msg))
 
                             elif msg.type == 'control_change':
+                                # Fire pedal parameters to Roblox when linked
                                 self.send_roblox_cc_keystroke(msg.control, msg.value)
 
                                 if self.enable_pedal.get() and self.enable_audio.get() and self.hMidiOut:
@@ -985,25 +933,11 @@ class MidiLearnerGUI:
             
             self.active_targets = set(notes_to_play)
             
-            if self.enable_predict.get() and idx + 1 < len(self.steps):
-                self.predict_targets = set(self.steps[idx+1])
-            else:
-                self.predict_targets = set()
-            
             if self.enable_hw_lights.get():
                 with self.midi_lock:
                     if self.outport:
-                        ch = self.hw_channel.get()
-                        
-                        # Send Predict hardware lights (velocity 2 defaults to Green on standard key lighting)
-                        if self.enable_predict.get():
-                            for note in self.predict_targets:
-                                if note not in self.active_targets:
-                                    self.outport.send(mido.Message('note_on', note=note, velocity=self.hw_predict_vel.get(), channel=ch))
-                        
-                        # Send Active target lights (velocity 1 defaults to Red)
-                        for note in self.active_targets:
-                            self.outport.send(mido.Message('note_on', note=note, velocity=self.hw_active_vel.get(), channel=ch))
+                        for note in notes_to_play:
+                            self.outport.send(mido.Message('note_on', note=note, velocity=1, channel=0))
                            
             self.root.after(0, lambda i=idx: self.progress_label.config(text=f"Step: {i+1} / {len(self.steps)}"))
             self.skip_step.clear()
@@ -1012,28 +946,24 @@ class MidiLearnerGUI:
                 if self.stop_playback.is_set() or self.skip_step.is_set():
                     break
                 
+                # Must be holding the notes AND they must have been newly struck for this current step
                 if set(notes_to_play).issubset(self.active_pressed) and set(notes_to_play).issubset(self.step_new_presses):
                     break
                 time.sleep(0.01)
                 
+            # Consume the notes that were just used so they can't be reused automatically by holding them
             for note in notes_to_play:
                 self.step_new_presses.discard(note)
                 
             if self.enable_hw_lights.get():
                 with self.midi_lock:
                     if self.outport:
-                        ch = self.hw_channel.get()
-                        notes_to_turn_off = set(self.active_targets)
-                        if self.enable_predict.get():
-                            notes_to_turn_off.update(self.predict_targets)
-                            
-                        for note in notes_to_turn_off:
-                            self.outport.send(mido.Message('note_off', note=note, velocity=0, channel=ch))
+                        for note in notes_to_play:
+                            self.outport.send(mido.Message('note_off', note=note, velocity=0, channel=0))
                             
             time.sleep(0.15)
             
         self.active_targets.clear()
-        self.predict_targets.clear()
         self.is_running = False
         if not self.stop_playback.is_set():
             self.current_step_idx = 0
@@ -1047,7 +977,6 @@ class MidiLearnerGUI:
         self.skip_step.set()
         self.current_step_idx = 0
         self.active_targets.clear()
-        self.predict_targets.clear()
         self.step_new_presses.clear()
         self.status_label.config(text="Status: Ready")
         if self.steps:
